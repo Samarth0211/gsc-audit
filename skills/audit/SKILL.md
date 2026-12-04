@@ -11,3 +11,5 @@ If the property is unknown, let the user run the same command without --property
 For CSV, run the same setup command with --csv CSV_PATH. Verify its result and report the property or export mode and sample row count. An empty API sample means access was verified and CTR readiness remains unconfirmed.
 
 Otherwise invoke the CTR skill. Use technical report skills only when evidence points to a blocker or the user asks for those checks. Lead with the three best actions and quantify the evidence. Ask about priority pages or business goals when they would materially change the ranking.
+
+For demo, run the audit CLI with --demo. Label the report synthetic. For a connection check, rerun setup with the saved property, report OAuth refresh, accessible property, and sample rows as separate checks. If refresh fails, later checks are unverified. For CSV mode, verify the saved export by running audit. Offer a Markdown report with the three actions and their evidence.

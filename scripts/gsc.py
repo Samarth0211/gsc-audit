@@ -122,11 +122,18 @@ def dates(days, end=None):
 
 
 def analytics(token, property_id, window, dimensions, limit=25000, groups=None, search_type="web"):
-    return request(site_url(property_id) + "/searchAnalytics/query", token=token, payload={
+    payload = {
         "startDate": str(window[0]), "endDate": str(window[1]), "dimensions": dimensions,
         "rowLimit": limit, "type": search_type, "dataState": "final",
         **({"dimensionFilterGroups": groups} if groups else {}),
-    }).get("rows", [])
+    }
+    rows = []
+    while True:
+        payload["startRow"] = len(rows)
+        batch = request(site_url(property_id) + "/searchAnalytics/query", token=token, payload=payload).get("rows", [])
+        rows.extend(batch)
+        if limit < 25000 or len(batch) < limit:
+            return rows
 
 
 def setup(args):
@@ -215,7 +222,7 @@ def score(rows, previous, dimensions, brand_terms, minimum):
         old = prior.get(tuple(row["keys"]))
         stable_history = old and old["impressions"] >= minimum and abs(old["position"] - position) <= 0.5
         cohort_clicks, cohort_impressions, cohort_rows = totals[segment(row)]
-        if stable_history and old["clicks"] / old["impressions"] > ctr:
+        if stable_history:
             benchmark, source = old["clicks"] / old["impressions"], "prior period, similar average position"
         elif cohort_rows >= 6 and cohort_impressions - impressions >= 500:
             benchmark = (cohort_clicks - clicks) / (cohort_impressions - impressions)
@@ -228,6 +235,7 @@ def score(rows, previous, dimensions, brand_terms, minimum):
         findings.append({**dict(zip(dimensions, row["keys"])), "clicks": clicks,
                          "impressions": impressions, "position": position, "ctr": ctr,
                          "benchmark_ctr": benchmark, "benchmark_source": source,
+                         "confidence": "moderate" if stable_history and min(impressions, old["impressions"]) >= 1000 else "low",
                          "estimated_click_upside": upside,
                          "prior_position": old["position"] if old else None,
                          "prior_impressions": old["impressions"] if old else None,
@@ -236,6 +244,10 @@ def score(rows, previous, dimensions, brand_terms, minimum):
 
 
 def audit(args):
+    if args.demo:
+        examples = Path(__file__).resolve().parents[1] / "examples"
+        args.csv = examples / "current.csv"
+        args.previous_csv = examples / "previous.csv"
     config = {} if args.csv else read_config()
     brand = [term.strip().casefold() for term in args.brand if term.strip()]
     if args.csv or config.get("mode") == "csv":
@@ -261,6 +273,10 @@ def audit(args):
                     "current": [str(value) for value in current_window],
                     "previous": [str(value) for value in previous_window],
                     "limitations": "Search Console returns top rows and may omit queries. Cohorts are heuristic and click upside is a scenario."}
+    if metadata["mode"] == "api":
+        totals = analytics(token, property_id, current_window, ["page"], groups=groups, search_type=args.type)
+        denominator = sum(row["impressions"] for row in totals)
+        metadata["retrieved_query_impressions_share_of_page_rows"] = sum(row["impressions"] for row in rows) / denominator if denominator else None
     findings = score(rows, previous, dimensions, brand, args.minimum)
     findings = [row for row in findings if all(not getattr(args, key) or row.get(key) == getattr(args, key)
                                                for key in ("page", "query"))]
@@ -299,6 +315,7 @@ def main():
     report = commands.add_parser("audit")
     for key in ("csv", "previous-csv", "page", "query", "property"):
         report.add_argument("--" + key)
+    report.add_argument("--demo", action="store_true")
     report.add_argument("--brand", action="append", default=[])
     report.add_argument("--days", type=positive, default=28)
     report.add_argument("--end", type=date.fromisoformat)

@@ -50,3 +50,5 @@ The sample's desk page earned 80 clicks from 4,000 impressions (2% CTR), versus 
 | Links, crawl stats, removals, manual actions and security issues | Search Console exports or screenshots |
 
 Official references: [Search Analytics](https://developers.google.com/webmaster-tools/v1/searchanalytics/query), [read-only OAuth](https://developers.google.com/webmaster-tools/v1/how-tos/authorizing), [Claude Code plugins](https://code.claude.com/docs/en/plugins-reference).
+
+Try the offline sample with `/gsc-audit:audit demo`. Use `/gsc-audit:measure` to record a change and review its outcome.
